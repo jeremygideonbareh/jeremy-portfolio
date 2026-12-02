@@ -1,6 +1,7 @@
 // Scroll through every live project in WORK and stitch what a visitor sees into a tall "filmstrip":
 // one viewport per scroll step, so pinned / scroll-driven sections show up the way they really play.
 // usage: node tools/shoot-strips.mjs [onlyShot ...]
+// env: WAIT=ms for slow intros; FULL=1 keeps whole screens (use it for sites whose sections stay pinned while scrolling)
 // writes public/images/work/strips/<shot>.webp (desktop, 1100w) and <shot>-m.webp (phone, 450w)
 import { chromium } from 'playwright';
 import sharp from 'sharp';
@@ -37,8 +38,8 @@ for (const w of list) {
     const page = await ctx.newPage();
     const tiles = [];
     try {
-      await page.goto(w.url, { waitUntil: 'load', timeout: 45000 });
-      await page.waitForTimeout(5000); // intros / loaders
+      await page.goto(w.url, { waitUntil: 'load', timeout: 120000 });
+      await page.waitForTimeout(+(process.env.WAIT || 5000)); // intros / loaders
       const vh = m.ctx.viewport.height;
       await page.mouse.move(m.ctx.viewport.width / 2, vh / 2);
       const dpr = m.ctx.deviceScaleFactor;
@@ -58,7 +59,7 @@ for (const w of list) {
         const y1 = await settle();
         const dy = y1 - y0;
         // keep only the part of this screen that the next one won't show again
-        tiles.push(dy > 0 && dy < vh ? await sharp(shot).extract({ left: 0, top: 0, width: m.ctx.viewport.width * dpr, height: Math.round(dy * dpr) }).toBuffer() : shot);
+        tiles.push(!process.env.FULL && dy > 0 && dy < vh ? await sharp(shot).extract({ left: 0, top: 0, width: m.ctx.viewport.width * dpr, height: Math.round(dy * dpr) }).toBuffer() : shot);
         if (dy <= 0) break; // reached the end (or the page doesn't scroll)
         y0 = y1;
       }
